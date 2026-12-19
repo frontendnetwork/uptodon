@@ -23,6 +23,8 @@ jobs:
         with:
           node-version: '24'
       - run: npm ci
+      - name: Verify repository metadata
+        run: node -e 'const p = require("./package.json"); if (p.repository.url !== `git+https://github.com/${process.env.GITHUB_REPOSITORY}.git`) process.exit(1)'
       - run: npm run build
       - run: npm test
 

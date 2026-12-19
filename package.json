@@ -11,14 +11,14 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/jokenetwork/uptodon.git"
+    "url": "git+https://github.com/frontendnetwork/uptodon.git"
   },
   "author": "Philip Brembeck",
   "license": "MIT",
   "bugs": {
-    "url": "https://github.com/jokenetwork/uptodon/issues"
+    "url": "https://github.com/frontendnetwork/uptodon/issues"
   },
-  "homepage": "https://github.com/jokenetwork/uptodon#readme",
+  "homepage": "https://github.com/frontendnetwork/uptodon#readme",
   "dependencies": {
     "dotenv": "^18.0.10",
     "express": "^5.3.0",
