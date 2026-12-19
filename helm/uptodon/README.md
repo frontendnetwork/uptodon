@@ -68,7 +68,7 @@ curl --fail --show-error -X POST https://bot.yourdomain.com/webhook \
 | fullnameOverride | string | `""` |  |
 | image.pullPolicy | string | `"IfNotPresent"` |  |
 | image.repository | string | `"ghcr.io/frontendnetwork/uptodon"` |  |
-| image.tag | string | `"main"` |  |
+| image.tag | string | `""` | Defaults to the chart appVersion; set explicitly to use another tag. |
 | imagePullSecrets | list | `[]` |  |
 | ingress.annotations | object | `{}` |  |
 | ingress.className | string | `""` |  |

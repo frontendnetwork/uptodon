@@ -6,7 +6,8 @@ replicaCount: 1
 
 image:
   repository: ghcr.io/frontendnetwork/uptodon
-  tag: main
+  # Empty uses the chart's appVersion; set explicitly to use latest or another tag.
+  tag: ""
   pullPolicy: IfNotPresent
 
 service:

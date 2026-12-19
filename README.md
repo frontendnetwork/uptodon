@@ -149,6 +149,12 @@ If you're using the cronjob on your own server, provide `TRIGGER_SECRET` securel
 */2 * * * * /usr/bin/curl --fail --silent --show-error -H "Authorization: Bearer ${TRIGGER_SECRET}" https://bot.yourdomain.com/check >/dev/null 2>&1
 ````
 
+## Releases
+
+Conventional commits on `main` drive semantic-release: `fix:` makes a patch release, `feat:` a minor release, and a breaking change a major release. A release creates a GitHub tag and release, publishes Docker images tagged with the version and `latest`, and attaches a Helm chart with matching chart and app versions. Pushes to `main` also publish the `main` image. npm packages are not published.
+
+If Docker or Helm publishing fails after a release is created, rerun the corresponding workflow using **Run workflow** with the existing version (without `v`). For Docker, select `publish_latest` only when retrying the current GitHub release. The release tooling is isolated in `.github/release`; audit it separately with `npm audit --prefix .github/release`. Its current dependency tree has known audit findings.
+
 ## 🛫 Deploy
 To deploy the bot to a server, some additional steps might be required, depending on your hosting provider or server provider.
 It's best to check your provider's documentation and see how you can run Node.js applications. 

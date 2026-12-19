@@ -4,6 +4,23 @@ on:
   push:
     branches:
       - main
+    tags:
+      - 'v*.*.*'
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        required: true
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release version without v (e.g. 1.2.3)'
+        type: string
+        required: true
+      publish_latest:
+        description: 'Also republish latest (only for the current GitHub release)'
+        type: boolean
+        default: false
 
 env:
   REGISTRY: ghcr.io
@@ -18,8 +35,23 @@ jobs:
       packages: write
 
     steps:
+      - name: Validate release version
+        if: inputs.version != ''
+        env:
+          VERSION: ${{ inputs.version }}
+        run: '[[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]'
+
+      - name: Verify latest release before retry
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_latest
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ inputs.version }}
+        run: '[[ "$(gh api "repos/${GITHUB_REPOSITORY}/releases/latest" --jq .tag_name)" == "v$VERSION" ]]'
+
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.version && format('v{0}', inputs.version) || github.ref }}
 
       - name: Log in to the Container registry
         uses: docker/login-action@v3
@@ -33,6 +65,12 @@ jobs:
         uses: docker/metadata-action@v5
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          flavor: latest=false
+          tags: |
+            type=ref,event=branch,enable=${{ inputs.version == '' }}
+            type=semver,pattern={{version}},enable=${{ inputs.version == '' }}
+            type=raw,value=${{ inputs.version }},enable=${{ inputs.version != '' }}
+            type=raw,value=latest,enable=${{ inputs.version != '' && (github.event_name != 'workflow_dispatch' || inputs.publish_latest) }}
 
       - name: Build and push Docker image
         id: build-prod

@@ -1,0 +1,68 @@
+name: Semantic release
+
+on:
+  push:
+    branches: [main]
+
+concurrency:
+  group: semantic-release
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  packages: write
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci
+      - run: npm run build
+      - run: npm test
+
+  release:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      version: ${{ steps.release.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26.13.0'
+      - name: Install release tooling
+        run: npm ci --prefix .github/release
+      - name: Create release
+        id: release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node .github/release/release.mjs
+
+  docker:
+    needs: release
+    if: needs.release.outputs.version != ''
+    uses: ./.github/workflows/build-docker.yml
+    with:
+      version: ${{ needs.release.outputs.version }}
+    permissions:
+      contents: read
+      packages: write
+
+  helm:
+    needs: release
+    if: needs.release.outputs.version != ''
+    uses: ./.github/workflows/release-helmchart.yml
+    with:
+      version: ${{ needs.release.outputs.version }}
+    permissions:
+      contents: write
