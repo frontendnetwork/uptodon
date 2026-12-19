@@ -18,27 +18,32 @@ env:
   INSTANCE: "https://mastodon.social"
   # -- Replace with your app name
   APP_NAME: "Your app name"
-  # -- Optional hashtag to prefix messages and use as a fallback state source
+  # -- Optional cosmetic hashtag prefix; not used to select history
   HASHTAG: "Yourhashtag"
-  # -- Optional Mastodon numeric account id for hashtag-free state lookup
-  ACCOUNT_ID: ""
-  # -- Optional Mastodon username/acct used to resolve ACCOUNT_ID automatically
-  ACCOUNT_USERNAME: ""
   # -- Replace with your secret
   SECRET: "secret"
   # -- Replace with your up message, hashtag will be in front of it
   UP_MSG: "is up and running again. We apologize for any inconvenience."
   # -- Replace with your down message, hashtag will be in front of it
   DOWN_MSG: "seems to be down. We are already investigating it."
-  # -- Replace with your UptimeRobot API key
+  # -- Selected provider
+  PROVIDER: "uptimerobot"
+  # -- Required unique trigger secret, distinct from SECRET; set securely
+  TRIGGER_SECRET: ""
+  # -- Replace with your monitor-specific UptimeRobot API key
   UPTIME_ROBOT_API_KEY: "uptimerobotsecret"
+  # -- Required only for Better Stack
+  BETTERSTACK_API_TOKEN: ""
+  BETTERSTACK_MONITOR_ID: ""
+  # -- Monitor ID required only for Uptime Kuma
+  KUMA_MONITOR_ID: ""
   # -- Replace with true if you want to use images
   IMAGE: "false"
   # -- Replace with your up image path if Image is true
   PATH_UP: "img/up.png"
   # -- Replace with your down image path if Image is true
   PATH_DOWN: "img/down.png"
-  # -- Replace with true if you want to enable debug mode, this will instantly trigger a down post
+  # -- Set true to simulate down on authenticated polling checks; this may publish a post
   DEBUG: "false"
   # -- Port the Node.js server listens on
   PORT: "1035"

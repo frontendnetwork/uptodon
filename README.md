@@ -3,7 +3,7 @@
 
 # Uptodon
 
-A Node.js bot that posts to Mastodon if a service on UptimeRobot is down.
+A Node.js bot that posts to Mastodon when a monitored service is down.
 
 <br/>
 
@@ -14,7 +14,7 @@ A Node.js bot that posts to Mastodon if a service on UptimeRobot is down.
 </div>
 
 ## 👋 Introduction 
-Uptodon is a simple and lightweight bot written in Node.js that automatically toots to any account on any Mastodon instance, if a certain monitor in your UptimeRobot account reports a downtime. 
+Uptodon is a simple and lightweight bot written in Node.js that automatically toots to any account on any Mastodon instance, when UptimeRobot, Better Stack, Uptime Kuma, or a generic webhook reports a downtime.
 
 You can automate your workflow and inform the followers of your account that your service is down and also when it's up again, so you can focus on fixing what causes the downtime of your service. 
 
@@ -23,7 +23,7 @@ You can automate your workflow and inform the followers of your account that you
 To use the bot, you'll need:
 * An account on any Mastodon instance
 
-* An application with read (`read:statuses`) and write (`write:media`, `write:statuses`) rights on that instance and the access token
+* An application with read (`profile` or `read:accounts`, plus `read:statuses`) and write (`write:statuses`, plus `write:media` for images) rights on that instance and the access token
   <details><summary>Full explanation</summary>
   Go to your Mastodon Instance. Then go to Preferences → Development → New application → Enter your application name and apply the following settings:<br /><br />
   <picture>
@@ -31,9 +31,8 @@ To use the bot, you'll need:
 	  <img src="https://user-images.githubusercontent.com/4144601/221242229-0738ad6d-da4b-4500-8171-faa260a02edb.png" alt="Rights of the application">
 	</picture>
   </details>
-* An [UptimeRobot*](https://uptimerobot.com/?rid=b61ec8a31b3087) account (Paid or free)
-* Your [UptimeRobot API Keys*](https://uptimerobot.com/api/?rid=b61ec8a31b3087) (for a specific monitor)
-* [Node.js / npm installed](https://docs.npmjs.com/downloading-and-installing-node-js-and-npm)
+* One configured monitor or webhook source; provider-specific requirements are listed below
+* [Node.js](https://nodejs.org/) 24.x or 26+ and npm installed (required for the development and test tools)
 
 ### Get started 
 Copy [`.env.example`](https://github.com/frontendnetwork/uptodon/blob/main/.env.example) to `.env`:
@@ -45,20 +44,32 @@ and insert your credentials in the now created [`.env`](https://github.com/front
 # Mastodon app
 INSTANCE="https://mastodon.social" # Your mastodon instance
 APP_NAME="Your app name" # The name you gave your app earlier 
-HASHTAG="Yourhashtag" # Optional: hashtag to add to posts and use as a fallback state source
-ACCOUNT_ID="" # Optional: numeric Mastodon account id for hashtag-free state lookup
-ACCOUNT_USERNAME="" # Optional: Mastodon username/acct to resolve ACCOUNT_ID automatically
+HASHTAG="Yourhashtag" # Optional cosmetic prefix, not used to select history
 SECRET="secret" # The access token of your mastodon app
 
-# Uptime Robot
+# UptimeRobot and trigger authentication
+PROVIDER="uptimerobot"
+TRIGGER_SECRET="" # Set a unique secret distinct from SECRET
 UPTIME_ROBOT_API_KEY="uptimerobotsecret" # Your UptimeRobot Secret for the specific monitor you want to toot about
 
 ...
 ````
 
 ### Configuration
+#### Provider
+Select one provider per deployment. All providers require `INSTANCE`, `APP_NAME`, Mastodon access token `SECRET`, and a nonblank `TRIGGER_SECRET` distinct from `SECRET`.
+
+| `PROVIDER` | Additional required settings | Trigger |
+| --- | --- | --- |
+| `uptimerobot` | Monitor-specific `UPTIME_ROBOT_API_KEY` | `GET /check` |
+| `betterstack` | `BETTERSTACK_API_TOKEN`, `BETTERSTACK_MONITOR_ID` | `GET /check` |
+| `uptimekuma` | `KUMA_MONITOR_ID` | `POST /webhook` |
+| `webhook` | None | `POST /webhook` |
+
+Only the selected provider's settings are required. Better Stack intermediate statuses do not trigger posts.
+
 #### Message
-The messages of the bot are compeltely customizable. If `HASHTAG` is defined, it will be added before your custom message. For hashtag-free state lookup, configure `ACCOUNT_ID` or `ACCOUNT_USERNAME`.
+The messages of the bot are compeltely customizable. If `HASHTAG` is defined, it will be added before your custom message. The authenticated account is resolved with `verify_credentials`. The bot scans its latest 20 posts for the newest recognizable announcement; the hashtag is cosmetic. Deleted or older announcements, edited templates, and overlapping requests can cause duplicates. The two messages must be nonempty and distinct after whitespace normalization.
 
 ````.env
 UP_MSG="is up and running again. We apologize for any inconvenience." # The hastag will be added before this
@@ -82,43 +93,60 @@ PATH_DOWN="img/down.png" # Set path for the image when the service is down
 You can also define the port on which the bot should be running as well as if you want to use Debug-mode.
 
 > [!NOTE]
-> Debug mode is quite straight forward but also a bit dangerous to use. Setting the debug-mode to true will instantly trigger a downtime post if the app is started.
+> Debug mode is quite straight forward but also a bit dangerous to use. Setting debug mode to true simulates downtime on authenticated polling checks and may publish a post. Incoming webhook events ignore debug mode.
 
 ````.env
 # App config
 PORT="1035" # Change the port if you want to do so, e.g. to 3000
-DEBUG="true" # Only set this to true if you know what you are doing: This will instantly trigger a downtime post if the app is started
+DEBUG="true" # Polling checks simulate downtime and may publish a post; webhooks ignore this setting
 ````
 
 ## 🏃🏽‍♀️ Run the app
 You should be good to go now. Just run:
 ````bash
-npm run start 
+npm install
+npm run build
+npm start
 ````
-This also runs a `prestart` script, that runs `npm run install` to install all dependencies.
+`npm start` runs the compiled `dist/app.js`; rebuild after changing TypeScript.
 
 ## 🪝 Set up a Webhook or Cronjob
 ### Webhook
-Set up the Webhook in your [UptimeRobot*](https://uptimerobot.com/?rid=b61ec8a31b3087) alert contacts - [Learn more](https://blog.uptimerobot.com/web-hook-alert-contacts-new-feature/).
-<br />This webhook should point to the URL of your [Deployment](#deploy), so it can automatically trigger the bot when a downtime is detected. 
+For UptimeRobot, set up the Webhook in your [UptimeRobot*](https://uptimerobot.com/?rid=b61ec8a31b3087) alert contacts - [Learn more](https://blog.uptimerobot.com/web-hook-alert-contacts-new-feature/).
+<br />Configure it to send an HTTPS GET to `https://bot.yourdomain.com/check?token=YOUR_TRIGGER_SECRET` when a downtime is detected. If the caller supports headers, use `Authorization: Bearer YOUR_TRIGGER_SECRET` instead and omit the query token. Never send both. URL tokens can leak through proxy logs; redact query strings. `GET /healthz` is public and does not run the bot.
 
 <picture>
 	  <source srcset="https://user-images.githubusercontent.com/4144601/221251596-7f92ea32-cff3-409d-a9db-ed6ae03df5bb.png" media="(prefers-color-scheme: dark)">
 	  <img src="https://user-images.githubusercontent.com/4144601/221245004-8cb14437-71d9-4f55-b70f-9fe09220ca7d.png" alt="Webhook setup in the UptimeRobot settings">
 </picture>
 
-This is best practice, but you will need a paid account on UptimeRobot for that. 
+This is best practice, but you will need a paid account on UptimeRobot for that.
+
+### Generic JSON and Uptime Kuma
+
+For `PROVIDER=webhook`, send JSON containing exactly a supported status, such as `{"status":"down"}` or `{"status":"up"}`:
+
+```bash
+curl --fail --show-error -X POST https://bot.yourdomain.com/webhook \
+  -H "Authorization: Bearer ${TRIGGER_SECRET}" \
+  -H 'Content-Type: application/json' -d '{"status":"down"}'
+```
+
+For `PROVIDER=uptimekuma`, set `KUMA_MONITOR_ID` to the ID of the single monitor, add a Webhook notification in Uptime Kuma, select the JSON content type, and attach it to that monitor. Set the webhook URL to `https://bot.yourdomain.com/webhook?token=YOUR_TRIGGER_SECRET` (or use the Bearer header without the query token if supported). Kuma sends its native JSON payload; do not use a custom payload. Its pending and maintenance states and test notifications do not post. The configured up/down messages, not sender-provided text, are published.
+
+Both webhook providers require JSON and authenticate before processing. Use HTTPS, prefer the Bearer header, and redact query strings from proxy logs when using a URL token. Never send both credentials. `GET /healthz` is public and does not trigger a check.
 
 ### Cronjob
+For polling providers (`uptimerobot` and `betterstack`) only:
 > [!WARNING]  
 > It is recomended to set up a webhook, as this is more accurate and you won't run into rate-limiting issues or overload your instance.
 > Please read the [Disclaimer](#disclaimer)!
 
 You can either set up a cronjob on your server or use a web service like [Easycron](https://www.easycron.com) that points to the URL of your [Deployment](#deploy).
 
-If you're using the cronjob on your own server, it is recommended to execute it every 2 minutes:
+If you're using the cronjob on your own server, provide `TRIGGER_SECRET` securely in the cron environment and execute it every 2 minutes:
 ````crontab
-*/2 * * * * /usr/bin/wget --spider "https://bot.yourdomain.com" >/dev/null 2>&1
+*/2 * * * * /usr/bin/curl --fail --silent --show-error -H "Authorization: Bearer ${TRIGGER_SECRET}" https://bot.yourdomain.com/check >/dev/null 2>&1
 ````
 
 ## 🛫 Deploy
@@ -126,30 +154,28 @@ To deploy the bot to a server, some additional steps might be required, dependin
 It's best to check your provider's documentation and see how you can run Node.js applications. 
 
 ### Deploy to Vercel
-If you use the Deploy with Vercel button, you will be prompted to fill in the environment variables, which you can find in the [`.env.example`](https://github.com/frontendnetwork/uptodon/blob/main/.env.example), a description on what to enter can be found in [Get started](#get-started).
-When these variables are not filled in, the bot will not build on Vercel.
+The Deploy with Vercel button prompts for shared required variables. After choosing a provider, configure its additional required variables in Vercel as listed under [Provider](#provider); optional settings are in [`.env.example`](https://github.com/frontendnetwork/uptodon/blob/main/.env.example).
 
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Ffrontendnetwork%2Fuptodon&env=INSTANCE,APP_NAME,HASHTAG,SECRET,UP_MSG,DOWN_MSG,UPTIME_ROBOT_API_KEY,IMAGE,PATH_UP,PATH_DOWN,PORT,DEBUG&envDescription=API%20Keys%20and%20variables%20needed%20to%20deploy%20the%20bot.&envLink=https%3A%2F%2Fgithub.com%2Ffrontendnetwork%2Fuptodon%2FREADME.md%23get-started&redirect-url=https%3A%2F%2Fgithub.com%2Ffrontendnetwork%2Fuptodon)
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Ffrontendnetwork%2Fuptodon&env=INSTANCE,APP_NAME,SECRET,PROVIDER,TRIGGER_SECRET&envDescription=API%20Keys%20and%20variables%20needed%20to%20deploy%20the%20bot.&envLink=https%3A%2F%2Fgithub.com%2Ffrontendnetwork%2Fuptodon%2FREADME.md%23get-started&redirect-url=https%3A%2F%2Fgithub.com%2Ffrontendnetwork%2Fuptodon)
 
 ### Deploy to Netlify
-To deploy to Netlify, you have to fill in the environment variables yourself on Netlify before building, otherwise the bot will not build. 
-You can find the variables in the [`.env.example`](https://github.com/frontendnetwork/uptodon/blob/main/.env.example), a description on what to enter can be found in [Get started](#get-started).
-
-[![Deploy to Netlify Button](https://www.netlify.com/img/deploy/button.svg)](https://app.netlify.com/start/deploy?repository=https://github.com/frontendnetwork/uptodon)
+Netlify is currently unsupported: this repository does not provide a Netlify functions entry point.
 
 ## 🔗 Miscellaneous
 ### Dependencies
 This repo depends on:
-* [hylyh/node-mastodon](https://github.com/hylyh/node-mastodon) – Thanks to @hylyh 
+* Express, dotenv, form-data, and htmlparser2; Mastodon API requests use Node.js `fetch`.
 
 ### Further reading
 * [Mastodon API](https://docs.joinmastodon.org/api/)
 * [UptimeRobot API*](https://uptimerobot.com/api/?rid=b61ec8a31b3087)
+* [Better Stack monitor API](https://betterstack.com/docs/uptime/api/get-a-single-monitor/)
+* [Uptime Kuma webhook implementation](https://github.com/louislam/uptime-kuma/blob/master/server/notification-providers/webhook.js)
 
 ### ToDo
 * [x] Get rid of the necessary Hashtag and use endpoint [accounts/statuses](https://docs.joinmastodon.org/methods/accounts/#statuses) instead
 * [x] Make the up/down toots customizable  
-* [ ] Add other Uptime services (e.g. BetterUptime / Open-Source services)
+* [x] Support Better Stack, Uptime Kuma, and generic JSON webhooks
 
 ### Disclaimer
 Please use this bot only on your own instances or talk to the admins of your instance if it's okay to let a bot like this run, especially if you're using [Cronjobs](#cronjob).

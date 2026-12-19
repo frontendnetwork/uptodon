@@ -47,18 +47,24 @@ spec:
               value: "{{ .Values.env.APP_NAME }}"
             - name: HASHTAG
               value: "{{ .Values.env.HASHTAG }}"
-            - name: ACCOUNT_ID
-              value: "{{ .Values.env.ACCOUNT_ID }}"
-            - name: ACCOUNT_USERNAME
-              value: "{{ .Values.env.ACCOUNT_USERNAME }}"
             - name: SECRET
               value: "{{ .Values.env.SECRET }}"
             - name: UP_MSG
               value: "{{ .Values.env.UP_MSG }}"
             - name: DOWN_MSG
               value: "{{ .Values.env.DOWN_MSG }}"
+            - name: PROVIDER
+              value: {{ .Values.env.PROVIDER | quote }}
+            - name: TRIGGER_SECRET
+              value: {{ .Values.env.TRIGGER_SECRET | quote }}
             - name: UPTIME_ROBOT_API_KEY
               value: "{{ .Values.env.UPTIME_ROBOT_API_KEY }}"
+            - name: BETTERSTACK_API_TOKEN
+              value: {{ .Values.env.BETTERSTACK_API_TOKEN | quote }}
+            - name: BETTERSTACK_MONITOR_ID
+              value: {{ .Values.env.BETTERSTACK_MONITOR_ID | quote }}
+            - name: KUMA_MONITOR_ID
+              value: {{ .Values.env.KUMA_MONITOR_ID | quote }}
             - name: IMAGE
               value: "{{ .Values.env.IMAGE }}"
             - name: PATH_UP
